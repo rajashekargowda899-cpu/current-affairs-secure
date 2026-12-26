@@ -1,3 +1,7 @@
+
+import truststore
+truststore.inject_into_ssl()
+
 import core
 core.init()
 for line in open("data/feeds.txt", encoding="utf-8"):

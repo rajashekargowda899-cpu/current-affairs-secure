@@ -1,1 +1,1 @@
-# One RSS/Atom URL per line. Check each site's reuse terms before adding it.
+https://rbi.org.in/pressreleases_rss.xml

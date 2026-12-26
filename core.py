@@ -35,7 +35,9 @@ def add(title, summary, link, published):
                          " VALUES(?,?,?,?,?,?)", (title, summary, link, published, *label)).rowcount
 
 def collect(url):
-    feed = feedparser.parse(url)
+    r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+    r.raise_for_status()
+    feed = feedparser.parse(r.content)
     if not feed.entries:
         print("No entries from", url, getattr(feed, "bozo_exception", ""))
     n = 0
