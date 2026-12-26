@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revise</title><style>:root{color-scheme:light dark}body{font:16px/1.6 Georgia,serif;max-width:44rem;margin:auto;padding:1rem}button{display:block;margin:.3rem 0;font:inherit}</style>
+<h1>Questions due today</h1><p><a href="/">Back to news</a></p><div id="list"></div>
+<script>(async()=>{const d=await(await fetch('/api/due')).json();if(!d.length)list.textContent='Nothing due. Generate questions from an article first.';
+for(const m of d){const box=document.createElement('section'),out=document.createElement('p');box.append(Object.assign(document.createElement('h3'),{textContent:m.question}));
+m.options.forEach((o,i)=>{const b=Object.assign(document.createElement('button'),{textContent:o});b.onclick=async()=>{box.querySelectorAll('button').forEach(x=>x.disabled=true);
+const r=await(await fetch('/api/grade/'+m.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({choice:i})})).json();
+out.textContent=(r.correct?'Correct. ':'Wrong. ')+r.evidence+' Review again on '+r.next_review};box.append(b)});box.append(out);list.append(box)}})()</script></html>

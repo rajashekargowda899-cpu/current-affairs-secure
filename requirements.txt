@@ -1,0 +1,8 @@
+flask
+feedparser
+requests
+scikit-learn
+pandas
+gunicorn
+pytest
+networkx

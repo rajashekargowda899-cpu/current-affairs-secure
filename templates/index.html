@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CurrentAffairs Intelligence</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.6 Georgia,serif;max-width:44rem;margin:auto;padding:1rem}
+article{border-top:1px solid #8886;padding:.7rem 0}input{width:75%;font:inherit}button{font:inherit}pre{white-space:pre-wrap}</style>
+<h1>CurrentAffairs Intelligence</h1>
+<p><a href="/revise">Revise questions</a></p>
+<p>Show: <a href="/?days=1">daily</a>, <a href="/?days=7">weekly</a>, <a href="/?days=30">monthly</a></p>
+<p><a href="/?days={{days}}">All</a>{% for g in ["GS-I","GS-II","GS-III","GS-IV"] %} | <a href="/?gs={{g}}&days={{days}}">{{g}}</a>{% endfor %}</p>
+<input id="q" aria-label="Question" placeholder="Ask in English or हिंदी"> <button onclick="ask()">Ask</button><pre id="out"></pre>
+{% for a in articles %}<article><a href="{{a.link if a.link.startswith('http') else '#'}}">{{a.title}}</a><br>
+<small>{{a.gs}}, {{a.topic}}. {{a.published or "Date not given"}}. <a href="/articles/{{a.id}}">Past questions</a>, <a href="/articles/{{a.id}}/graph">Connections</a>, <a href="#" onclick="make({{a.id}});return false">Make MCQs</a></small></article>
+{% else %}<p>No articles yet. Add a feed to data/feeds.txt and run collect.py.</p>{% endfor %}
+<script>async function make(i){const d=await(await fetch('/articles/'+i+'/mcqs',{method:'POST'})).json();alert(d.added?d.added+' questions added':'No new questions. They may already exist, or the LLM is not set up.')}
+async function ask(){const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q.value})});
+const d=await r.json();out.textContent=d.error||d.answer+'\n'+d.sources.map(s=>s.title+' ('+s.published+') '+s.link).join('\n')}</script></html>
