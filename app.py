@@ -1,8 +1,12 @@
-from flask import Flask, jsonify, render_template, request, abort
+from flask import Flask, jsonify, render_template, render_template_string, request, abort
 import core, extras, security
+import truststore
+truststore.inject_into_ssl()
 
 app = Flask(__name__)
 app.before_request(security.check)
+from prelims import bp
+app.register_blueprint(bp)
 core.init()
 extras.init()
 
@@ -38,7 +42,13 @@ def home():
 @app.get("/articles/<int:aid>")
 def article(aid):
     a = core.article(aid) or abort(404)
-    return jsonify(a | {"pyqs": core.match_pyqs(a["title"] + " " + a["summary"])})
+    pyqs = core.match_pyqs(a["title"] + " " + a["summary"])
+    return render_template_string("""<meta charset="utf-8">
+<body style="font:16px/1.6 Georgia;max-width:44rem;margin:auto;padding:1rem">
+<a href="/">Back</a><h2>{{a.title}}</h2><p>{{a.gs}}, {{a.published}}</p><p>{{a.summary}}</p>
+<a href="{{a.link}}">Read source</a><h3>Related past questions</h3>
+{% for q in pyqs %}<p>{{q.year}} {{q.gs}}: {{q.question}}</p>
+{% else %}<p>No similar past question found.</p>{% endfor %}""", a=a, pyqs=pyqs)
 
 @app.post("/chat")
 def chat():

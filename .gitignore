@@ -8,3 +8,7 @@ venv/
 *.pyc
 *.pyo
 .coverage
+
+run.ps1
+
+data/news.db

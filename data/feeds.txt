@@ -1,1 +1,5 @@
 https://rbi.org.in/pressreleases_rss.xml
+https://www.thehindu.com/news/national/feeder/default.rss
+https://www.thehindu.com/opinion/editorial/feeder/default.rss
+https://www.thehindu.com/sci-tech/feeder/default.rss
+https://www.thehindu.com/news/international/feeder/default.rss
