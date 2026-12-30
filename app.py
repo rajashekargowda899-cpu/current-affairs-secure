@@ -1,7 +1,8 @@
-from flask import Flask, jsonify, render_template, render_template_string, request, abort
-import core, extras, security
 import truststore
 truststore.inject_into_ssl()
+
+from flask import Flask, jsonify, render_template, render_template_string, request, abort
+import core, extras, security
 
 app = Flask(__name__)
 app.before_request(security.check)
@@ -20,7 +21,10 @@ def due():
 
 @app.post("/api/grade/<int:mid>")
 def grade(mid):
-    choice = (request.get_json(silent=True) or {}).get("choice")
+    payload = request.get_json(silent=True)
+    choice = payload.get("choice") if isinstance(payload, dict) else None
+    if type(choice) is not int or not 0 <= choice <= 3:
+        return jsonify(error="Choice must be an integer from 0 to 3"), 400
     return jsonify(extras.grade(mid, choice) or abort(404))
 
 @app.get("/articles/<int:aid>/graph")
@@ -36,7 +40,12 @@ def mcqs(aid):
 @app.get("/")
 def home():
     gs = request.args.get("gs", "")
-    days = request.args.get("days", 30, type=int)
+    try:
+        days = int(request.args.get("days", "30"))
+    except ValueError:
+        abort(400, description="Days must be an integer from 1 to 3650.")
+    if not 1 <= days <= 3650:
+        abort(400, description="Days must be an integer from 1 to 3650.")
     return render_template("index.html", articles=core.articles(gs, days), gs=gs, days=days)
 
 @app.get("/articles/<int:aid>")
@@ -52,10 +61,11 @@ def article(aid):
 
 @app.post("/chat")
 def chat():
-    q = (request.get_json(silent=True) or {}).get("question", "").strip()
-    if not q:
+    payload = request.get_json(silent=True)
+    q = payload.get("question") if isinstance(payload, dict) else None
+    if not isinstance(q, str) or not q.strip():
         return jsonify(error="Send a question"), 400
-    return jsonify(core.answer(q))
+    return jsonify(core.answer(q.strip()))
 
 @app.post("/articles/<int:aid>/questions")
 def questions(aid):

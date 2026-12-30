@@ -3,7 +3,7 @@
 <style>:root{color-scheme:light dark}body{font:16px/1.6 Georgia,serif;max-width:44rem;margin:auto;padding:1rem}
 article{border-top:1px solid #8886;padding:.7rem 0}input{width:75%;font:inherit}button{font:inherit}pre{white-space:pre-wrap}</style>
 <h1>CurrentAffairs Intelligence</h1>
-<p><a href="/revise">Revise questions</a></p>
+<p><a href="{{ url_for('revise') }}">Revise questions</a> | <a href="{{ url_for('prelims.practice') }}">Prelims practice</a></p>
 <p>Show: <a href="/?days=1">daily</a>, <a href="/?days=7">weekly</a>, <a href="/?days=30">monthly</a></p>
 <p><a href="/?days={{days}}">All</a>{% for g in ["GS-I","GS-II","GS-III","GS-IV"] %} | <a href="/?gs={{g}}&days={{days}}">{{g}}</a>{% endfor %}</p>
 <input id="q" aria-label="Question" placeholder="Ask in English or हिंदी"> <button onclick="ask()">Ask</button><pre id="out"></pre>

@@ -6,3 +6,4 @@ pandas
 gunicorn
 pytest
 networkx
+truststore
