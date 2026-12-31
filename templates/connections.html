@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connections · {{ article.title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .connections-page { max-width: 48rem; margin: auto; padding: 1.25rem; }
+    .connections-page section { margin-top: 1.75rem; }
+    .connections-page li { margin-bottom: .75rem; }
+  </style>
+</head>
+<body>
+  <main class="connections-page">
+    <a href="{{ url_for('home') }}">← All articles</a>
+    <p>{{ article.gs }} · Connections</p>
+    <h1>{{ article.title }}</h1>
+
+    {% if topics or themes %}
+      <section>
+        <h2>Syllabus connections</h2>
+        {% if topics %}<p><strong>Topic:</strong> {{ topics | join(', ') }}</p>{% endif %}
+        {% if themes %}<p><strong>Essay themes:</strong> {{ themes | join(', ') }}</p>{% endif %}
+      </section>
+    {% endif %}
+
+    <section>
+      <h2>Related articles</h2>
+      <ul>
+        {% for item in related_articles %}
+          <li>
+            <a href="{{ url_for('article', aid=item.id) }}">{{ item.title }}</a>
+            {% if item.published %}<small> · {{ item.published }}</small>{% endif %}
+          </li>
+        {% else %}
+          <li>No related articles found.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section>
+      <h2>Suggested past UPSC questions</h2>
+      <ul>
+        {% for item in questions %}
+          <li><strong>{{ item.year }}</strong> · {{ item.question }}</li>
+        {% else %}
+          <li>No matching past questions found.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

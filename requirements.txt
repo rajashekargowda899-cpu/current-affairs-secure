@@ -7,3 +7,4 @@ gunicorn
 pytest
 networkx
 truststore
+sentence-transformers

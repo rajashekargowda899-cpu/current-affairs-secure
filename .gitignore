@@ -12,3 +12,13 @@ venv/
 run.ps1
 
 data/news.db
+
+start-mcq.ps1
+
+data/article_text/
+
+start-mcq.ps1
+data/article_text/
+daily.log
+
+.venv*/

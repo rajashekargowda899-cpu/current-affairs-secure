@@ -91,13 +91,13 @@ def llm(prompt):
     if not (url and key and model):
         return None
     try:
-        r = requests.post(url, headers={"Authorization": f"Bearer {key}"}, timeout=60,
+        r = requests.post(url, headers={"Authorization": f"Bearer {key}"}, timeout=(5, 180),
                           json={"model": model, "messages": [{"role": "user", "content": prompt}]})
         r.raise_for_status()
         return r.json()["choices"][0]["message"]["content"]
-    except (requests.RequestException, KeyError, ValueError):
+    except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:
+        print(f"LLM request failed: {type(exc).__name__}: {exc}", flush=True)
         return None
-
 def answer(q):
     rows = articles(days=3650)
     hits = [rows[i] for i, _ in rank(q, [r["title"] + " " + r["summary"] for r in rows], floor=0.05)]

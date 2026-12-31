@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Article revision quiz</title>
+<style>
+  body.quiz-page {
+    color-scheme: dark;
+    box-sizing: border-box;
+    min-height: 100vh;
+    max-width: 54rem;
+    margin: 0 auto;
+    padding: clamp(20px, 5vw, 56px) clamp(16px, 4vw, 32px);
+    background: #10171b;
+    color: #edf2ee;
+    font: 1rem/1.6 system-ui, sans-serif;
+  }
+
+  .quiz-page *, .quiz-page *::before, .quiz-page *::after {
+    box-sizing: border-box;
+  }
+
+  .quiz-page a {
+    color: #8edbc8;
+    text-underline-offset: 4px;
+  }
+
+  .quiz-page h1 {
+    max-width: 30ch;
+    margin: 28px 0 8px;
+    font: 600 clamp(1.75rem, 4vw, 2.6rem)/1.15 Georgia, serif;
+    overflow-wrap: anywhere;
+  }
+
+  .quiz-page h1 + p {
+    margin: 0;
+    color: #b7c8c3;
+  }
+
+  .quiz-page #status {
+    margin: 20px 0;
+    padding-left: 12px;
+    border-left: 3px solid #6ac9ac;
+    color: #bce5d8;
+    font-size: .95rem;
+  }
+
+  .quiz-page #questions {
+    display: grid;
+    gap: 18px;
+  }
+
+  .quiz-page #questions fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: clamp(16px, 3vw, 24px);
+    border: 1px solid #35464a;
+    border-radius: 14px;
+    background: #1a252a;
+  }
+
+  /* Keep the question inside the card while preserving its legend semantics. */
+  .quiz-page #questions legend {
+    float: left;
+    width: 100%;
+    padding: 0;
+    margin: 0 0 16px;
+    color: #f2f5ef;
+    font: 650 1.08rem/1.45 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+  }
+
+  .quiz-page #questions legend + * {
+    clear: both;
+  }
+
+  .quiz-page #questions button,
+  .quiz-page #retry {
+    border: 1px solid #46595d;
+    border-radius: 8px;
+    background: #223137;
+    color: #edf2ee;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .quiz-page #questions button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin: 8px 0 0;
+    padding: 10px 14px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .quiz-page button:hover:enabled {
+    border-color: #79cfb5;
+    background: #2a403f;
+  }
+
+  .quiz-page :is(a, button):focus-visible {
+    outline: 3px solid #8edbc8;
+    outline-offset: 3px;
+  }
+
+  .quiz-page #questions button:disabled {
+    cursor: default;
+    color: #becbc8;
+  }
+
+  .quiz-page #questions fieldset p:empty {
+    display: none;
+  }
+
+  .quiz-page #questions fieldset p:not(:empty) {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-left: 3px solid #79cfb5;
+    background: #172126;
+    color: #deebe5;
+  }
+
+  .quiz-page #retry {
+    padding: 10px 18px;
+  }
+</style>
+</head>
+<body class="quiz-page">
+  <a href="/">All articles</a>
+  <h1>{{ article.title }}</h1>
+  <p>{{ article.gs }} · {{ article.topic }}</p>
+
+  <p id="status" role="status">Preparing revision questions…</p>
+  <main id="questions"></main>
+  <button id="retry" hidden>Retry</button>
+
+  <script src="{{ url_for('static', filename='quiz.js') }}"></script>
+  <script>
+    const endpoint = {{ url_for('mcqs', aid=article.id) | tojson }};
+    const statusLine = document.getElementById("status");
+    const quiz = document.getElementById("questions");
+    const retry = document.getElementById("retry");
+
+    async function loadQuiz() {
+      retry.hidden = true;
+      statusLine.textContent = "Preparing revision questions…";
+      try {
+        const response = await fetch(endpoint, { method: "POST" });
+        if (!response.ok) throw new Error(`Request failed (HTTP ${response.status})`);
+
+        const data = await response.json();
+        if (!Array.isArray(data.questions)) {
+          throw new Error("The MCQ route must return a questions list.");
+        }
+
+        quiz.replaceChildren(...data.questions.map(renderQuestion));
+        const count = data.questions.length;
+        statusLine.textContent = count
+          ? `${count} revision question${count === 1 ? "" : "s"} · ${data.added} newly added`
+          : "No questions were saved. Check the article text and Flask terminal.";
+        retry.hidden = count > 0;
+      } catch (error) {
+        statusLine.textContent = error.message;
+        retry.hidden = false;
+      }
+    }
+
+    retry.onclick = loadQuiz;
+    loadQuiz();
+  </script>
+</body>
+</html>

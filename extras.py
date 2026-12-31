@@ -3,6 +3,7 @@ import json, re
 from datetime import date, timedelta
 import networkx as nx
 import core
+from pathlib import Path
 
 THEMES = {"Society and justice": {"women", "education", "poverty", "equality", "society"},
           "Technology and future": {"ai", "technology", "digital", "space", "cyber"},
@@ -43,26 +44,143 @@ def parse_mcqs(raw, source):
     except (AttributeError, ValueError):
         return []
     norm = lambda s: " ".join(str(s).lower().split())
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        evidence = item.get("evidence")
+        if not isinstance(evidence, str):
+            continue
+        evidence = evidence.strip()
+        if evidence.endswith(".") and evidence not in source:
+            without_period = evidence[:-1]
+            if source.rstrip().endswith(without_period):
+                item["evidence"] = without_period
     return [m for m in items if isinstance(m, dict) and isinstance(m.get("options"), list)
             and len(m["options"]) == 4 and m.get("answer") in (0, 1, 2, 3) and m.get("question")
             and len(norm(m.get("evidence", ""))) > 15 and norm(m["evidence"]) in norm(source)]
 
 def make_mcqs(aid):
-    with core.db() as c:
-        if c.execute("SELECT 1 FROM mcq WHERE article=?", (aid,)).fetchone():
-            return 0  # cached: no second LLM call
-    a = core.article(aid)
-    source = a["title"] + ". " + a["summary"]
-    raw = core.llm('Using only this text, return a JSON list of 2 MCQs with keys "question", "options" '
-                   '(4 strings), "answer" (0-3), "evidence" (exact sentence from the text).\n' + source)
-    good = parse_mcqs(raw, source)
-    with core.db() as c:
-        for m in good:
-            c.execute("INSERT INTO mcq(article,question,options,answer,evidence,due) VALUES(?,?,?,?,?,?)",
-                      (aid, m["question"], json.dumps(m["options"]), m["answer"], m["evidence"],
-                       date.today().isoformat()))
-    return len(good)
+    article = core.article(aid)
+    if not article:
+        return 0
 
+    # Optional full article text. Otherwise use the stored RSS summary.
+    full_text_path = Path("data/article_text") / f"{aid}.txt"
+    body = (
+        full_text_path.read_text(encoding="utf-8-sig").strip()
+        if full_text_path.is_file()
+        else ""
+    )
+    body = body or (article["summary"] or "").strip()
+    if not body:
+        return 0
+
+    # Give the local model manageable sections. Keep sentences together.
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", body)
+    sections = []
+    current = []
+    length = 0
+    for sentence in sentences:
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        if current and length + len(sentence) > 1800:
+            sections.append(" ".join(current))
+            current, length = [], 0
+        current.append(sentence)
+        length += len(sentence) + 1
+    if current:
+        sections.append(" ".join(current))
+
+    def normalize(text):
+        return " ".join(re.findall(r"\w+", text.casefold()))
+
+    with core.db() as conn:
+        saved = conn.execute(
+            "SELECT question FROM mcq WHERE article = ?", (aid,)
+        ).fetchall()
+    seen = {normalize(row["question"]) for row in saved}
+    previous = [row["question"] for row in saved]
+    added = 0
+
+    for number, section in enumerate(sections, 1):
+        prompt = (
+            "You are building a UPSC revision quiz from one article excerpt.\n"
+            "First identify the distinct exam-relevant facts the excerpt explains. "
+            "Consider institutions and their powers, rules and procedures, "
+            "policy objectives, causes, consequences, and important distinctions. "
+            "Use a category only when the excerpt provides enough information.\n"
+            "Compare those facts with the questions already saved below. "
+            "For EACH important fact that is still uncovered, write one MCQ. "
+            "Continue until you have covered all supported, uncovered points. "
+            "Do not set a fixed question count. Skip duplicate facts and trivia.\n"
+            "Each question must stand on its own and have exactly one correct answer. "
+            "Use four plausible options of the same kind. "
+            "Copy a supporting passage of at least 16 characters EXACTLY from "
+            "the excerpt for each answer. Do not paraphrase the evidence.\n"
+            'Return only a JSON array. Each item must have "question", '
+            '"options" (four strings), "answer" (integer 0–3), and "evidence". '
+            "Return [] if no supported exam points remain.\n\n"
+            f"Article: {article['title']}\n"
+            f"GS topic: {article['topic']}\n"
+            f"Already saved questions: {json.dumps(previous, ensure_ascii=False)}\n"
+            f"Excerpt:\n{section}"
+        )
+        raw = core.llm(prompt)
+        if not raw:
+            print(f"Article {aid}, section {number}: no model reply.", flush=True)
+            continue
+
+        items = parse_mcqs(raw, section)
+        print(
+            f"Article {aid}, section {number}: {len(section.split())} words, "
+            f"{len(items)} validated MCQ(s) before duplicate filtering.",
+            flush=True,
+        )
+        if not items:
+            print(f"Article {aid}, section {number}: no valid MCQs.", flush=True)
+            continue
+
+        with core.db() as conn:
+            # Recheck saved rows inside the transaction in case two tabs opened.
+            conn.execute("BEGIN IMMEDIATE")
+            seen.update(
+                normalize(row["question"])
+                for row in conn.execute(
+                    "SELECT question FROM mcq WHERE article = ?", (aid,)
+                )
+            )
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                question = item.get("question")
+                options = item.get("options")
+                answer = item.get("answer")
+                if (
+                    not isinstance(question, str) or not question.strip()
+                    or not isinstance(options, list) or len(options) != 4
+                    or not all(isinstance(x, str) and x.strip() for x in options)
+                    or len({normalize(x) for x in options}) != 4
+                    or type(answer) is not int or not 0 <= answer < 4
+                ):
+                    continue
+
+                key = normalize(question)
+                if not key or key in seen:
+                    continue
+
+                conn.execute(
+                    """INSERT INTO mcq
+                       (article, question, options, answer, evidence, due)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (aid, question.strip(), json.dumps(options), answer,
+                    item["evidence"], date.today().isoformat()),
+                )
+                seen.add(key)
+                previous.append(question.strip())
+                added += 1
+
+    return added
 def due():
     with core.db() as c:
         rows = c.execute("SELECT id,question,options FROM mcq WHERE due<=?", (date.today().isoformat(),))
